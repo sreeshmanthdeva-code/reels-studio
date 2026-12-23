@@ -97,6 +97,12 @@ tailwind.config = { theme: { extend: { fontFamily: { display: ['Space Grotesk', 
     </div>
   </div>
   <div id="bpCards" class="grid sm:grid-cols-2 lg:grid-cols-4 gap-3"></div>
+  <div class="glass rounded-3xl p-5 md:p-6">
+    <h2 class="font-display text-lg font-bold">Who writes the stories</h2>
+    <p class="text-sm text-zinc-400">Without any key, the built-in story writer makes the script from your title. A free key gives smarter, fresher stories. Keys stay in the .env file on this computer.</p>
+    <div id="writers" class="mt-4 grid sm:grid-cols-2 gap-3"></div>
+    <p class="text-xs text-zinc-500 mt-3">Free Gemini key: aistudio.google.com, then "Get API key". Free Groq key: console.groq.com, then "API Keys". Paste the key in its box here, never in a chat.</p>
+  </div>
 </section>
 
 <!-- QUEUE -->
@@ -200,7 +206,7 @@ async function boot() {
   const h = await api('/api/health');
   setStatus(true, `Engine connected · ${h.encoder} · ${h.claude_scripts ? 'Claude writes scripts' : 'free template scripts'}`);
   if (S.local) $('[data-tab="connect"]').classList.add('hidden');
-  S.opts = await api('/api/options'); fillOptions(); addRow(); loadJobs(); loadGallery(); loadPlugins();
+  S.opts = await api('/api/options'); fillOptions(); addRow(); loadJobs(); loadGallery(); loadPlugins(); loadWriters();
 }
 
 // ---------- tabs ----------
@@ -220,23 +226,47 @@ function fillOptions() {
   $('#defBlueprint').innerHTML = bpOptions(db); $('#defVoice').innerHTML = voiceOptions(dv);
   $('#defBlueprint').onchange = e => localStorage.setItem('bp', e.target.value); $('#defVoice').onchange = e => localStorage.setItem('voice', e.target.value);
   const icons = { papa_bmw_story: '🚗', jamaican_hype: '🇯🇲', roblox_chaotic: '🎮', explainer_3d: '🧊' };
-  $('#bpCards').innerHTML = S.opts.blueprints.map(b => `<button data-bp="${esc(b.id)}" class="glass rounded-2xl p-4 text-left hover:bg-white/10 transition"><div class="text-2xl">${icons[b.id] || '🎞️'}</div><div class="font-semibold mt-2">${esc(b.label)}</div><div class="text-xs text-zinc-400 mt-1 line-clamp-3">${esc(b.description)}</div><div class="text-[11px] mt-2 text-zinc-500">${b.renderer === 'stage' ? '3D renderer (slower)' : 'Fast FFmpeg renderer'}</div></button>`).join('');
+  $('#bpCards').innerHTML = S.opts.blueprints.map(b => `<button data-bp="${esc(b.id)}" class="glass rounded-2xl p-4 text-left hover:bg-white/10 transition"><div class="text-2xl">${icons[b.id] || '🎞️'}</div><div class="font-semibold mt-2">${esc(b.label)}</div><div class="text-xs text-zinc-400 mt-1 line-clamp-3">${esc(b.description)}</div><div class="text-[11px] mt-2 text-zinc-500">${b.renderer === 'stage' ? '3D renderer (slower)' : b.renderer === 'toon' ? 'Cartoon scenes for every line' : 'Fast FFmpeg renderer'}</div></button>`).join('');
   $$('#bpCards button').forEach(c => c.onclick = () => { $('#defBlueprint').value = c.dataset.bp; localStorage.setItem('bp', c.dataset.bp); addRow(); toast('Added a row in that style'); });
 }
 function addRow(title = '') {
   const el = document.createElement('div'); el.className = 'row grid md:grid-cols-12 gap-2 items-start bg-black/20 rounded-2xl p-3 border border-white/5';
-  el.innerHTML = `<input class="field md:col-span-4 text-sm text-white" name="title" placeholder="Title, e.g. Papa buys a BMW" value="${esc(title)}">
+  el.innerHTML = `<input class="field md:col-span-4 text-sm text-white" name="title" placeholder="Title, e.g. Papa buys a coconut in Bangalore" value="${esc(title)}">
     <input class="field md:col-span-3 text-sm" name="idea" placeholder="Story idea (optional)">
     <select class="field md:col-span-2 text-sm text-white" name="blueprint">${bpOptions($('#defBlueprint').value)}</select>
     <select class="field md:col-span-2 text-sm text-white" name="voice">${voiceOptions($('#defVoice').value)}</select>
-    <button class="md:col-span-1 h-full min-h-[42px] rounded-xl bg-white/5 hover:bg-rose-500/30 text-zinc-400" title="Remove">✕</button>`;
-  $('button', el).onclick = () => el.remove(); $('#rows').append(el); $('input', el).focus();
+    <button data-x class="md:col-span-1 h-full min-h-[42px] rounded-xl bg-white/5 hover:bg-rose-500/30 text-zinc-400" title="Remove">✕</button>
+    <div class="md:col-span-12 flex flex-wrap items-center gap-2 text-xs">
+      <button data-claude class="px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-zinc-300">✍️ Write the script with Claude (free)</button>
+      <span data-badge class="hidden px-2 py-1 rounded-lg bg-emerald-500/15 text-emerald-300">Using your pasted script</span>
+    </div>
+    <div data-paste class="hidden md:col-span-12 space-y-2">
+      <ol class="text-xs text-zinc-400 list-decimal ml-5 space-y-0.5">
+        <li>Type the title above, then press <b>Copy message</b>.</li>
+        <li>Paste it into a chat with Claude (or any chat AI) and send it.</li>
+        <li>Copy Claude's whole answer and paste it in the box below. Then press Generate.</li>
+      </ol>
+      <div class="flex gap-2"><button data-copy class="px-3 py-1.5 rounded-lg grad text-white text-xs font-semibold">📋 Copy message</button>
+        <button data-clear class="px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-xs">Clear</button></div>
+      <textarea name="script" rows="5" class="field text-xs font-mono" placeholder="Paste Claude's answer here (it starts with { )"></textarea>
+    </div>`;
+  $('[data-x]', el).onclick = () => el.remove();
+  $('[data-claude]', el).onclick = () => $('[data-paste]', el).classList.toggle('hidden');
+  const ta = $('[name=script]', el); ta.oninput = () => $('[data-badge]', el).classList.toggle('hidden', !ta.value.trim());
+  $('[data-clear]', el).onclick = () => { ta.value = ''; ta.oninput(); };
+  $('[data-copy]', el).onclick = async () => {
+    const t = $('[name=title]', el).value.trim(); if (!t) return toast('Type a title first');
+    try { const r = await api('/api/prompt', { method: 'POST', body: JSON.stringify({ title: t, idea: $('[name=idea]', el).value.trim(), blueprint: $('[name=blueprint]', el).value, voice: $('[name=voice]', el).value || null }) });
+      try { await navigator.clipboard.writeText(r.prompt); toast('Copied. Paste it into Claude'); } catch (e) { ta.value = r.prompt; ta.select(); toast('Copy the text in the box, then clear it'); } }
+    catch (e) { toast(e.message); }
+  };
+  $('#rows').append(el); $('input', el).focus();
 }
 $('#addRow').onclick = () => addRow();
 $('#pasteMany').onclick = () => $('#pasteBox').classList.toggle('hidden');
 $('#pasteAdd').onclick = () => { const lines = $('#pasteText').value.split('\n').map(s => s.trim()).filter(Boolean); $$('.row').forEach(r => { if (!$('[name=title]', r).value.trim()) r.remove(); }); lines.forEach(addRow); $('#pasteText').value = ''; $('#pasteBox').classList.add('hidden'); toast(`Added ${lines.length} rows`); };
 $('#generate').onclick = async () => {
-  const jobs = $$('.row').map(r => ({ title: $('[name=title]', r).value.trim(), idea: $('[name=idea]', r).value.trim(), blueprint: $('[name=blueprint]', r).value, voice: $('[name=voice]', r).value || null, mode: S.mode })).filter(j => j.title);
+  const jobs = $$('.row').map(r => ({ title: $('[name=title]', r).value.trim(), idea: $('[name=idea]', r).value.trim(), blueprint: $('[name=blueprint]', r).value, voice: $('[name=voice]', r).value || null, mode: S.mode, script_text: $('[name=script]', r).value.trim() })).filter(j => j.title);
   if (!jobs.length) return toast('Add a title first');
   $('#generate').disabled = true;
   try { await api('/api/jobs', { method: 'POST', body: JSON.stringify({ jobs }) }); toast(`${jobs.length} reel${jobs.length > 1 ? 's' : ''} queued`); $('#rows').innerHTML = ''; addRow(); show('queue'); loadJobs(); }
@@ -306,6 +336,15 @@ $('#refreshGal').onclick = loadGallery;
 
 // ---------- voices & plugins ----------
 const audio = new Audio();
+async function loadWriters() {
+  let w = []; try { w = await api('/api/keys'); } catch (e) { return; }
+  $('#writers').innerHTML = w.map(x => `<div class="bg-black/20 rounded-2xl p-3 border border-white/5">
+    <div class="flex items-center gap-2 text-sm"><span class="w-2.5 h-2.5 rounded-full ${x.ready ? 'bg-emerald-400' : 'bg-zinc-600'}"></span><b>${esc(x.label)}</b><span class="ml-auto text-xs ${x.ready ? 'text-emerald-300' : 'text-zinc-500'}">${x.ready ? 'Ready' : (x.key ? 'No key yet' : 'Not running')}</span></div>
+    ${x.key ? `<div class="flex gap-2 mt-2"><input type="password" autocomplete="off" data-keyin="${esc(x.key)}" class="field text-xs" placeholder="${x.ready ? 'Paste a new key to replace it' : 'Paste your ' + esc(x.key) + ' here'}"><button data-keysave="${esc(x.key)}" class="px-3 rounded-lg bg-white/10 hover:bg-white/15 text-xs">Save</button></div>` : '<p class="text-xs text-zinc-500 mt-2">Free app from ollama.com. Works while it is open on this computer.</p>'}
+  </div>`).join('') + `<div class="bg-black/20 rounded-2xl p-3 border border-white/5 text-sm"><div class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span><b>Built-in story writer</b><span class="ml-auto text-xs text-emerald-300">Always on</span></div><p class="text-xs text-zinc-500 mt-2">Used when no key works. A script pasted from Claude on a row wins over all of these.</p></div>`;
+  $$('[data-keysave]').forEach(b => b.onclick = async () => { const inp = $(`[data-keyin="${b.dataset.keysave}"]`); const v = inp.value.trim(); if (!v) return toast('Paste the key first');
+    try { await api('/api/keys', { method: 'POST', body: JSON.stringify({ name: b.dataset.keysave, value: v }) }); inp.value = ''; toast('Key saved on this computer'); loadWriters(); } catch (e) { toast(e.message); } });
+}
 async function loadPlugins() {
   const d = await api('/api/plugins');
   $('#askClaude').classList.toggle('hidden', !d.claude);
