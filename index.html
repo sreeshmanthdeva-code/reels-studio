@@ -1,0 +1,339 @@
+<!doctype html>
+<html lang="en" class="h-full">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reels Studio</title>
+<meta name="description" content="Make, queue and package Instagram Reels with your own local reels engine.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><defs><linearGradient id='g' x1='0' y1='0' x2='1' y2='1'><stop offset='0' stop-color='%23ff7a18'/><stop offset='1' stop-color='%23d4145a'/></linearGradient></defs><rect width='64' height='64' rx='16' fill='url(%23g)'/><path d='M26 20l20 12-20 12z' fill='white'/></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com"></script>
+<script>
+tailwind.config = { theme: { extend: { fontFamily: { display: ['Space Grotesk', 'Inter', 'system-ui'], sans: ['Inter', 'system-ui', 'sans-serif'] } } } };
+</script>
+<style>
+  :root { color-scheme: dark; }
+  body { background: #07070c; }
+  .aurora { position: fixed; inset: -20vmax; z-index: -1; filter: blur(70px); opacity: .55;
+    background: radial-gradient(40vmax 30vmax at 15% 10%, #ff7a1833, transparent 60%), radial-gradient(35vmax 30vmax at 85% 20%, #d4145a33, transparent 60%),
+                radial-gradient(40vmax 35vmax at 60% 90%, #7a00ff2e, transparent 60%); animation: drift 24s ease-in-out infinite alternate; }
+  @keyframes drift { to { transform: translate3d(3vmax, -2vmax, 0) rotate(6deg); } }
+  .glass { background: rgba(255,255,255,.045); border: 1px solid rgba(255,255,255,.08); backdrop-filter: blur(14px); }
+  .grad { background: linear-gradient(135deg, #ff7a18, #d4145a 55%, #7a00ff); }
+  .grad-text { background: linear-gradient(90deg, #ffb347, #ff5f6d, #c471f5); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .field { background: rgba(0,0,0,.35); border: 1px solid rgba(255,255,255,.1); border-radius: .75rem; padding: .6rem .8rem; width: 100%; outline: none; transition: border-color .15s, box-shadow .15s; }
+  .field:focus { border-color: #ff7a18; box-shadow: 0 0 0 3px #ff7a1833; }
+  select.field { appearance: none; background-image: linear-gradient(45deg, transparent 50%, #aaa 50%), linear-gradient(135deg, #aaa 50%, transparent 50%);
+    background-position: calc(100% - 18px) 55%, calc(100% - 13px) 55%; background-size: 5px 5px; background-repeat: no-repeat; padding-right: 2rem; }
+  .tab[aria-selected="true"] { background: rgba(255,255,255,.1); color: white; }
+  .bar { transition: width .5s ease; }
+  .shimmer { background-size: 200% 100%; animation: sh 1.4s linear infinite; }
+  @keyframes sh { from { background-position: 200% 0 } to { background-position: -200% 0 } }
+  .toast { transition: opacity .25s, transform .25s; }
+  ::-webkit-scrollbar { width: 10px } ::-webkit-scrollbar-thumb { background: #ffffff1f; border-radius: 10px }
+  .switch { width: 42px; height: 24px; border-radius: 99px; background: #ffffff22; position: relative; transition: background .2s; flex: none }
+  .switch::after { content: ''; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: white; transition: transform .2s }
+  .switch[aria-checked="true"] { background: linear-gradient(90deg, #ff7a18, #d4145a) } .switch[aria-checked="true"]::after { transform: translateX(18px) }
+</style>
+</head>
+<body class="h-full text-zinc-200 font-sans antialiased">
+<div class="aurora"></div>
+
+<header class="max-w-6xl mx-auto px-5 pt-6 pb-2 flex flex-wrap items-center gap-4">
+  <div class="flex items-center gap-3">
+    <div class="grad w-10 h-10 rounded-2xl grid place-items-center shadow-lg shadow-rose-900/40">
+      <svg viewBox="0 0 24 24" class="w-5 h-5 fill-white"><path d="M8 5v14l11-7z"/></svg>
+    </div>
+    <div>
+      <h1 class="font-display text-2xl font-bold tracking-tight">Reels <span class="grad-text">Studio</span></h1>
+      <p class="text-xs text-zinc-400 -mt-0.5">Script, voice, render and package, all on your own computer</p>
+    </div>
+  </div>
+  <div class="ml-auto flex items-center gap-2 text-xs">
+    <span id="engineDot" class="w-2.5 h-2.5 rounded-full bg-zinc-500"></span>
+    <span id="engineText" class="text-zinc-400">Looking for your engine…</span>
+  </div>
+</header>
+
+<nav class="max-w-6xl mx-auto px-5 mt-3">
+  <div class="glass rounded-2xl p-1.5 inline-flex flex-wrap gap-1 text-sm" role="tablist">
+    <button class="tab px-4 py-2 rounded-xl text-zinc-400 hover:text-white" data-tab="create" aria-selected="true">✨ Create</button>
+    <button class="tab px-4 py-2 rounded-xl text-zinc-400 hover:text-white" data-tab="queue">⚡ Queue <span id="qCount" class="ml-1 text-[11px] px-1.5 py-0.5 rounded-full bg-white/10 hidden"></span></button>
+    <button class="tab px-4 py-2 rounded-xl text-zinc-400 hover:text-white" data-tab="gallery">🎬 Gallery</button>
+    <button class="tab px-4 py-2 rounded-xl text-zinc-400 hover:text-white" data-tab="voices">🎙️ Voices &amp; plugins</button>
+    <button class="tab px-4 py-2 rounded-xl text-zinc-400 hover:text-white" data-tab="connect">🔌 Connect</button>
+  </div>
+</nav>
+
+<main class="max-w-6xl mx-auto px-5 py-6 space-y-6">
+
+<!-- CREATE -->
+<section id="tab-create" class="space-y-5">
+  <div class="glass rounded-3xl p-5 md:p-6">
+    <div class="flex flex-wrap items-end gap-4">
+      <div class="flex-1 min-w-[220px]">
+        <h2 class="font-display text-xl font-bold">New reels</h2>
+        <p class="text-sm text-zinc-400">One row per reel. Pick a style and a voice, then generate them all at once.</p>
+      </div>
+      <div class="flex items-center gap-2 glass rounded-xl p-1 text-sm" id="modeToggle">
+        <button data-mode="draft" class="px-3 py-1.5 rounded-lg">Draft <span class="text-zinc-400 text-xs">540×960</span></button>
+        <button data-mode="final" class="px-3 py-1.5 rounded-lg">Final <span class="text-zinc-400 text-xs">1080×1920</span></button>
+      </div>
+    </div>
+    <div class="grid md:grid-cols-2 gap-3 mt-5">
+      <label class="text-xs text-zinc-400">Style for new rows<select id="defBlueprint" class="field mt-1 text-sm text-white"></select></label>
+      <label class="text-xs text-zinc-400">Voice for new rows<select id="defVoice" class="field mt-1 text-sm text-white"></select></label>
+    </div>
+    <div id="rows" class="mt-5 space-y-3"></div>
+    <div class="flex flex-wrap gap-2 mt-4">
+      <button id="addRow" class="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-sm">＋ Add a reel</button>
+      <button id="pasteMany" class="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-sm">📋 Paste many titles</button>
+      <button id="generate" class="ml-auto px-6 py-2.5 rounded-xl grad text-white font-semibold shadow-lg shadow-rose-900/40 hover:brightness-110 disabled:opacity-50">Generate</button>
+    </div>
+    <div id="pasteBox" class="hidden mt-4">
+      <textarea id="pasteText" rows="5" class="field text-sm" placeholder="One title per line, e.g.&#10;Papa buys a BMW&#10;Papa tries online shopping&#10;Papa fixes the WiFi"></textarea>
+      <div class="flex justify-end mt-2"><button id="pasteAdd" class="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-sm">Add these rows</button></div>
+    </div>
+  </div>
+  <div id="bpCards" class="grid sm:grid-cols-2 lg:grid-cols-4 gap-3"></div>
+</section>
+
+<!-- QUEUE -->
+<section id="tab-queue" class="hidden space-y-3">
+  <div class="flex items-center gap-3">
+    <h2 class="font-display text-xl font-bold">Queue</h2>
+    <p class="text-sm text-zinc-400">The next reel is scripted and voiced while the current one encodes.</p>
+    <button id="clearDone" class="ml-auto text-xs px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/15">Clear finished</button>
+  </div>
+  <div id="jobs" class="space-y-3"></div>
+</section>
+
+<!-- GALLERY -->
+<section id="tab-gallery" class="hidden space-y-3">
+  <div class="flex items-center gap-3">
+    <h2 class="font-display text-xl font-bold">Gallery</h2>
+    <div class="glass rounded-xl p-1 text-xs inline-flex" id="galFilter">
+      <button data-f="all" class="px-3 py-1 rounded-lg bg-white/10">All</button><button data-f="final" class="px-3 py-1 rounded-lg">Final</button><button data-f="drafts" class="px-3 py-1 rounded-lg">Drafts</button>
+    </div>
+    <button id="refreshGal" class="ml-auto text-xs px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/15">Refresh</button>
+  </div>
+  <div id="gallery" class="grid sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+</section>
+
+<!-- VOICES -->
+<section id="tab-voices" class="hidden space-y-5">
+  <div class="glass rounded-3xl p-5 md:p-6">
+    <div class="flex flex-wrap items-center gap-3">
+      <div><h2 class="font-display text-xl font-bold">Voice packs</h2>
+      <p class="text-sm text-zinc-400">Free voices only. Turn packs on or off, and press play to hear any voice.</p></div>
+      <button id="reloadPlugins" class="ml-auto text-xs px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/15">↻ Reload plugins</button>
+    </div>
+    <div id="packs" class="mt-5 grid md:grid-cols-2 gap-3"></div>
+  </div>
+  <div class="glass rounded-3xl p-5 md:p-6">
+    <h3 class="font-display text-lg font-bold">Add more voices with Claude</h3>
+    <p class="text-sm text-zinc-400 mt-1">Describe the accent or vibe. Claude writes a new pack in <code class="text-zinc-300">plugins/voices/</code>, then press Reload.</p>
+    <textarea id="askText" rows="3" class="field text-sm mt-3" placeholder="e.g. Nigerian Pidgin hype voices, a calm Tamil narrator, and a Gen Z British girl"></textarea>
+    <div class="flex flex-wrap gap-2 mt-3">
+      <button id="copyPrompt" class="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-sm">Copy prompt for Claude Code</button>
+      <button id="askClaude" class="px-4 py-2 rounded-xl grad text-white text-sm font-semibold hidden">Ask Claude here</button>
+    </div>
+    <p id="askNote" class="text-xs text-zinc-500 mt-2"></p>
+  </div>
+</section>
+
+<!-- CONNECT -->
+<section id="tab-connect" class="hidden">
+  <div class="glass rounded-3xl p-5 md:p-6 max-w-2xl">
+    <h2 class="font-display text-xl font-bold">Connect to your engine</h2>
+    <p class="text-sm text-zinc-400 mt-1">The rendering happens on your computer. This page only sends it instructions, and only after you enter the pairing code.</p>
+    <ol class="text-sm text-zinc-300 mt-4 space-y-1 list-decimal list-inside">
+      <li>Open a terminal in your <b>instagram-reels-engine</b> folder.</li>
+      <li>Run <code class="px-1.5 py-0.5 rounded bg-black/40">python reels.py app</code>.</li>
+      <li>Copy the pairing code it prints into the box below.</li>
+    </ol>
+    <div class="grid sm:grid-cols-2 gap-3 mt-5">
+      <label class="text-xs text-zinc-400">Engine address<input id="engineUrl" class="field mt-1 text-sm text-white" value="http://127.0.0.1:8765"></label>
+      <label class="text-xs text-zinc-400">Pairing code<input id="engineToken" class="field mt-1 text-sm text-white" placeholder="from the terminal" autocomplete="off"></label>
+    </div>
+    <div class="flex items-center gap-3 mt-4">
+      <button id="saveConn" class="px-5 py-2 rounded-xl grad text-white font-semibold text-sm">Connect</button>
+      <span id="connMsg" class="text-sm text-zinc-400"></span>
+    </div>
+    <p class="text-xs text-zinc-500 mt-4">Safari blocks pages from reaching your own computer. Use Chrome or Edge, or open <span class="text-zinc-300">http://127.0.0.1:8765</span> directly.</p>
+  </div>
+</section>
+</main>
+
+<footer class="max-w-6xl mx-auto px-5 pb-10 text-xs text-zinc-500">Voices are synthetic: turn on Instagram's AI label when you post.</footer>
+<div id="toast" class="toast fixed bottom-5 left-1/2 -translate-x-1/2 translate-y-3 opacity-0 glass rounded-xl px-4 py-2.5 text-sm pointer-events-none"></div>
+
+<script>
+const $ = (s, el = document) => el.querySelector(s), $$ = (s, el = document) => [...el.querySelectorAll(s)];
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const S = { base: '', token: '', local: false, opts: null, mode: localStorage.getItem('mode') || 'draft', gal: 'all', jobs: [], poll: null };
+const STAGES = ['scripting', 'voiceover', 'captions', 'rendering', 'packaging', 'done'];
+const LABEL = { queued: 'Queued', scripting: 'Scripting', voiceover: 'Voiceover', captions: 'Captions', waiting: 'Waiting for encoder', rendering: 'Rendering', packaging: 'Packaging', done: 'Done', failed: 'Failed' };
+
+function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.remove('opacity-0', 'translate-y-3'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.add('opacity-0', 'translate-y-3'), 2600); }
+function mediaUrl(p, dl) { const q = []; if (S.token && !S.local) q.push('t=' + encodeURIComponent(S.token)); if (dl) q.push('download=1'); return S.base + p + (q.length ? '?' + q.join('&') : ''); }
+async function api(path, opt = {}) {
+  const h = { 'Content-Type': 'application/json' }; if (S.token && !S.local) h['X-Reels-Token'] = S.token;
+  const r = await fetch(S.base + path, { ...opt, headers: { ...h, ...(opt.headers || {}) } });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) { const e = new Error(d.detail || d.error || r.statusText); e.status = r.status; e.pair = d.pair; throw e; }
+  return d;
+}
+
+// ---------- engine discovery ----------
+async function findEngine() {
+  try { const r = await fetch('/api/health'); if (r.ok && (await r.json()).name === 'Reels Studio') { S.local = true; S.base = ''; return true; } } catch (e) {}
+  S.base = (localStorage.getItem('engine') || 'http://127.0.0.1:8765').replace(/\/$/, ''); S.token = localStorage.getItem('token') || '';
+  $('#engineUrl').value = S.base; $('#engineToken').value = S.token;
+  try { await api('/api/health'); return true; } catch (e) { return false; }
+}
+function setStatus(ok, txt) { $('#engineDot').className = 'w-2.5 h-2.5 rounded-full ' + (ok ? 'bg-emerald-400 shadow-[0_0_10px] shadow-emerald-400' : 'bg-amber-400'); $('#engineText').textContent = txt; }
+async function boot() {
+  const ok = await findEngine();
+  if (!ok) { setStatus(false, 'Not connected'); show('connect'); return; }
+  const h = await api('/api/health');
+  setStatus(true, `Engine connected · ${h.encoder} · ${h.claude_scripts ? 'Claude writes scripts' : 'free template scripts'}`);
+  if (S.local) $('[data-tab="connect"]').classList.add('hidden');
+  S.opts = await api('/api/options'); fillOptions(); addRow(); loadJobs(); loadGallery(); loadPlugins();
+}
+
+// ---------- tabs ----------
+function show(name) { $$('.tab').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === name)); $$('main > section').forEach(s => s.classList.toggle('hidden', s.id !== 'tab-' + name)); if (name === 'gallery') loadGallery(); }
+$$('.tab').forEach(b => b.onclick = () => show(b.dataset.tab));
+
+// ---------- create ----------
+function setMode(m) { S.mode = m; localStorage.setItem('mode', m); $$('#modeToggle button').forEach(b => b.className = 'px-3 py-1.5 rounded-lg ' + (b.dataset.mode === m ? 'grad text-white' : '')); }
+$$('#modeToggle button').forEach(b => b.onclick = () => setMode(b.dataset.mode)); setMode(S.mode);
+function voiceOptions(sel) {
+  const groups = {}; S.opts.voices.forEach(v => (groups[v.language] = groups[v.language] || []).push(v));
+  return `<option value="">Style default</option>` + Object.keys(groups).sort().map(g => `<optgroup label="${esc(g)}">` + groups[g].map(v => `<option value="${esc(v.id)}" ${v.id === sel ? 'selected' : ''}>${esc(v.label)}${v.provider === 'edge' ? ' · online' : ''}</option>`).join('') + '</optgroup>').join('');
+}
+function bpOptions(sel) { return S.opts.blueprints.map(b => `<option value="${esc(b.id)}" ${b.id === sel ? 'selected' : ''}>${esc(b.label)}</option>`).join(''); }
+function fillOptions() {
+  const db = localStorage.getItem('bp') || 'papa_bmw_story', dv = localStorage.getItem('voice') || '';
+  $('#defBlueprint').innerHTML = bpOptions(db); $('#defVoice').innerHTML = voiceOptions(dv);
+  $('#defBlueprint').onchange = e => localStorage.setItem('bp', e.target.value); $('#defVoice').onchange = e => localStorage.setItem('voice', e.target.value);
+  const icons = { papa_bmw_story: '🚗', jamaican_hype: '🇯🇲', roblox_chaotic: '🎮', explainer_3d: '🧊' };
+  $('#bpCards').innerHTML = S.opts.blueprints.map(b => `<button data-bp="${esc(b.id)}" class="glass rounded-2xl p-4 text-left hover:bg-white/10 transition"><div class="text-2xl">${icons[b.id] || '🎞️'}</div><div class="font-semibold mt-2">${esc(b.label)}</div><div class="text-xs text-zinc-400 mt-1 line-clamp-3">${esc(b.description)}</div><div class="text-[11px] mt-2 text-zinc-500">${b.renderer === 'stage' ? '3D renderer (slower)' : 'Fast FFmpeg renderer'}</div></button>`).join('');
+  $$('#bpCards button').forEach(c => c.onclick = () => { $('#defBlueprint').value = c.dataset.bp; localStorage.setItem('bp', c.dataset.bp); addRow(); toast('Added a row in that style'); });
+}
+function addRow(title = '') {
+  const el = document.createElement('div'); el.className = 'row grid md:grid-cols-12 gap-2 items-start bg-black/20 rounded-2xl p-3 border border-white/5';
+  el.innerHTML = `<input class="field md:col-span-4 text-sm text-white" name="title" placeholder="Title, e.g. Papa buys a BMW" value="${esc(title)}">
+    <input class="field md:col-span-3 text-sm" name="idea" placeholder="Story idea (optional)">
+    <select class="field md:col-span-2 text-sm text-white" name="blueprint">${bpOptions($('#defBlueprint').value)}</select>
+    <select class="field md:col-span-2 text-sm text-white" name="voice">${voiceOptions($('#defVoice').value)}</select>
+    <button class="md:col-span-1 h-full min-h-[42px] rounded-xl bg-white/5 hover:bg-rose-500/30 text-zinc-400" title="Remove">✕</button>`;
+  $('button', el).onclick = () => el.remove(); $('#rows').append(el); $('input', el).focus();
+}
+$('#addRow').onclick = () => addRow();
+$('#pasteMany').onclick = () => $('#pasteBox').classList.toggle('hidden');
+$('#pasteAdd').onclick = () => { const lines = $('#pasteText').value.split('\n').map(s => s.trim()).filter(Boolean); $$('.row').forEach(r => { if (!$('[name=title]', r).value.trim()) r.remove(); }); lines.forEach(addRow); $('#pasteText').value = ''; $('#pasteBox').classList.add('hidden'); toast(`Added ${lines.length} rows`); };
+$('#generate').onclick = async () => {
+  const jobs = $$('.row').map(r => ({ title: $('[name=title]', r).value.trim(), idea: $('[name=idea]', r).value.trim(), blueprint: $('[name=blueprint]', r).value, voice: $('[name=voice]', r).value || null, mode: S.mode })).filter(j => j.title);
+  if (!jobs.length) return toast('Add a title first');
+  $('#generate').disabled = true;
+  try { await api('/api/jobs', { method: 'POST', body: JSON.stringify({ jobs }) }); toast(`${jobs.length} reel${jobs.length > 1 ? 's' : ''} queued`); $('#rows').innerHTML = ''; addRow(); show('queue'); loadJobs(); }
+  catch (e) { toast(e.message); } finally { $('#generate').disabled = false; }
+};
+
+// ---------- queue ----------
+function stepper(j) {
+  const cur = j.status === 'waiting' ? 'rendering' : j.status, i = STAGES.indexOf(cur);
+  return `<div class="flex items-center gap-1.5 text-[11px]">` + STAGES.map((s, k) => {
+    const done = j.status === 'done' || k < i, on = k === i && j.status !== 'done';
+    return `<div class="flex items-center gap-1.5"><span class="w-5 h-5 rounded-full grid place-items-center ${done ? 'grad text-white' : on ? 'bg-white/20 text-white animate-pulse' : 'bg-white/5 text-zinc-500'}">${done ? '✓' : k + 1}</span><span class="${on ? 'text-white' : done ? 'text-zinc-300' : 'text-zinc-500'} hidden sm:inline">${LABEL[s]}</span></div>${k < STAGES.length - 1 ? '<span class="w-4 h-px bg-white/10"></span>' : ''}`;
+  }).join('') + `</div>`;
+}
+function renderJobs() {
+  const active = S.jobs.filter(j => !['done', 'failed'].includes(j.status)).length;
+  $('#qCount').textContent = active; $('#qCount').classList.toggle('hidden', !active);
+  if (!S.jobs.length) { $('#jobs').innerHTML = `<div class="glass rounded-2xl p-8 text-center text-zinc-400">Nothing queued yet. Make something on the Create tab.</div>`; return; }
+  $('#jobs').innerHTML = S.jobs.map(j => {
+    const pct = Math.round((j.progress || 0) * 100), failed = j.status === 'failed', done = j.status === 'done';
+    return `<div class="glass rounded-2xl p-4">
+      <div class="flex flex-wrap items-center gap-2"><div class="font-semibold">${esc(j.title)}</div>
+        <span class="text-[11px] px-2 py-0.5 rounded-full bg-white/10">${esc(j.mode === 'final' ? 'Final' : 'Draft')}</span>
+        <span class="text-[11px] text-zinc-400">${esc(j.blueprint)}${j.voice ? ' · ' + esc(j.voice) : ''}</span>
+        <span class="ml-auto text-sm ${failed ? 'text-rose-400' : done ? 'text-emerald-400' : 'text-zinc-300'}">${esc(LABEL[j.status] || j.status)}${!failed && !done ? ' · ' + pct + '%' : ''}</span></div>
+      <div class="mt-3">${stepper(j)}</div>
+      <div class="mt-3 h-2 rounded-full bg-white/5 overflow-hidden"><div class="bar h-full ${failed ? 'bg-rose-500' : 'grad'} ${!failed && !done ? 'shimmer' : ''}" style="width:${failed ? 100 : pct}%"></div></div>
+      ${failed ? `<div class="mt-3 text-xs text-rose-300 bg-rose-950/40 rounded-lg p-2 whitespace-pre-wrap">${esc((j.error || '').slice(0, 600))}</div><button data-retry="${esc(j.id)}" class="mt-2 text-xs px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/15">Retry</button>` : ''}
+      ${done && j.result && j.result.video ? `<div class="mt-3 flex flex-wrap gap-2 text-xs"><a href="${esc(mediaUrl('/media/' + j.result.video, 1))}" class="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/15">⬇ Video</a><button data-goto="gallery" class="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/15">Open in gallery</button>${j.result.seconds != null ? `<span class="text-zinc-500 self-center">made in ${j.result.seconds}s</span>` : ''}</div>` : ''}
+    </div>`;
+  }).join('');
+  $$('[data-retry]').forEach(b => b.onclick = async () => { await api(`/api/jobs/${b.dataset.retry}/retry`, { method: 'POST' }); loadJobs(); });
+  $$('[data-goto]').forEach(b => b.onclick = () => show(b.dataset.goto));
+}
+async function loadJobs() {
+  try { const prevDone = S.jobs.filter(j => j.status === 'done').length; S.jobs = (await api('/api/jobs')).jobs; renderJobs();
+    if (S.jobs.filter(j => j.status === 'done').length > prevDone) loadGallery();
+    clearTimeout(S.poll); if (S.jobs.some(j => !['done', 'failed'].includes(j.status))) S.poll = setTimeout(loadJobs, 1500);
+  } catch (e) { if (e.pair) show('connect'); }
+}
+$('#clearDone').onclick = async () => { await api('/api/jobs', { method: 'DELETE' }); loadJobs(); };
+
+// ---------- gallery ----------
+async function loadGallery() {
+  let items = []; try { items = (await api('/api/gallery')).items; } catch (e) { return; }
+  items = items.filter(i => S.gal === 'all' || i.kind === S.gal);
+  if (!items.length) { $('#gallery').innerHTML = `<div class="glass rounded-2xl p-8 text-center text-zinc-400 sm:col-span-2 lg:col-span-3">Finished reels show up here.</div>`; return; }
+  $('#gallery').innerHTML = items.map((i, k) => `<div class="glass rounded-3xl overflow-hidden flex flex-col">
+    <div class="relative bg-black aspect-[9/16]"><video class="w-full h-full object-cover" controls preload="none" playsinline ${i.cover_url ? `poster="${esc(mediaUrl(i.cover_url))}"` : ''} src="${esc(mediaUrl(i.video_url))}"></video>
+      <span class="absolute top-3 left-3 text-[11px] px-2 py-0.5 rounded-full ${i.kind === 'final' ? 'grad text-white' : 'bg-black/60'}">${i.kind === 'final' ? 'Final' : 'Draft'}</span>
+      ${i.qc_passed === false ? '<span class="absolute top-3 right-3 text-[11px] px-2 py-0.5 rounded-full bg-amber-500/80 text-black">Check QC</span>' : ''}</div>
+    <div class="p-4 flex-1 flex flex-col gap-2">
+      <div class="font-semibold leading-snug">${esc(i.title)}</div>
+      <div class="text-xs text-zinc-400">${esc(i.hook || '')}</div>
+      <div class="text-[11px] text-zinc-500">${(i.duration || 0).toFixed(1)}s · ${esc(i.voice || '')}</div>
+      <div class="mt-auto grid grid-cols-2 gap-2 text-xs pt-2">
+        <button data-copy="${k}" class="col-span-2 px-3 py-2 rounded-xl grad text-white font-semibold">Copy title + caption + hashtags</button>
+        <a href="${esc(mediaUrl(i.video_url, 1))}" class="px-3 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-center">⬇ Video</a>
+        ${i.cover_url ? `<a href="${esc(mediaUrl(i.cover_url, 1))}" class="px-3 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-center">⬇ Cover</a>` : '<span></span>'}
+        ${i.kind === 'drafts' ? `<button data-final="${esc(i.slug)}" data-title="${esc(i.title)}" class="col-span-2 px-3 py-2 rounded-xl bg-white/10 hover:bg-white/15">Render final 1080×1920</button>` : ''}
+      </div></div></div>`).join('');
+  $$('[data-copy]').forEach(b => b.onclick = async () => { const i = items[+b.dataset.copy]; await navigator.clipboard.writeText(`${i.title}\n\n${i.post_text}`); toast('Copied. Paste it into Instagram'); });
+  $$('[data-final]').forEach(b => b.onclick = async () => { await api('/api/jobs', { method: 'POST', body: JSON.stringify({ jobs: [{ slug: b.dataset.final, title: b.dataset.title, mode: 'final', blueprint: (items.find(x => x.slug === b.dataset.final) || {}).blueprint || 'papa_bmw_story' }] }) }); toast('Final render queued'); show('queue'); loadJobs(); });
+}
+$$('#galFilter button').forEach(b => b.onclick = () => { S.gal = b.dataset.f; $$('#galFilter button').forEach(x => x.classList.toggle('bg-white/10', x === b)); loadGallery(); });
+$('#refreshGal').onclick = loadGallery;
+
+// ---------- voices & plugins ----------
+const audio = new Audio();
+async function loadPlugins() {
+  const d = await api('/api/plugins');
+  $('#askClaude').classList.toggle('hidden', !d.claude);
+  $('#askNote').textContent = d.claude ? 'Claude writes the pack with your Anthropic key; it is checked before it is saved.' : 'Tip: paste the copied prompt into Claude Code in your engine folder, then press Reload plugins.';
+  $('#packs').innerHTML = d.packs.map(p => `<div class="bg-black/25 border border-white/5 rounded-2xl p-4">
+    <div class="flex items-start gap-3"><div class="flex-1"><div class="font-semibold">${esc(p.name)}</div><div class="text-xs text-zinc-400 mt-0.5">${esc((p.description || '').slice(0, 180))}</div></div>
+    <button class="switch" role="switch" aria-checked="${p.enabled}" data-pack="${esc(p.id)}" title="Turn this pack on or off"></button></div>
+    ${p.error ? `<div class="text-xs text-rose-300 mt-2">${esc(p.error)}</div>` : ''}
+    <div class="mt-3 flex flex-wrap gap-1.5">${p.profiles.map(v => `<button data-voice="${esc(v.id)}" ${p.enabled ? '' : 'disabled'} class="group text-xs px-2.5 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 disabled:opacity-40 flex items-center gap-1.5"><span class="text-[10px] opacity-70 group-hover:opacity-100">▶</span>${esc(v.label)}</button>`).join('')}</div></div>`).join('');
+  $$('[data-pack]').forEach(s => s.onclick = async () => { const on = s.getAttribute('aria-checked') !== 'true'; await api(`/api/plugins/${s.dataset.pack}/toggle`, { method: 'POST', body: JSON.stringify({ enabled: on }) }); S.opts = await api('/api/options'); fillOptions(); loadPlugins(); toast(on ? 'Pack on' : 'Pack off'); });
+  $$('[data-voice]').forEach(b => b.onclick = async () => { b.classList.add('animate-pulse'); try { const r = await api(`/api/voices/${b.dataset.voice}/preview`, { method: 'POST', body: '{}' }); audio.src = mediaUrl(r.url) + (r.url.includes('?') ? '&' : (S.local ? '?' : '&')) + 'v=' + Date.now(); audio.play(); } catch (e) { toast(e.message); } b.classList.remove('animate-pulse'); });
+}
+$('#reloadPlugins').onclick = async () => { await api('/api/plugins/reload', { method: 'POST' }); S.opts = await api('/api/options'); fillOptions(); loadPlugins(); toast('Plugins reloaded'); };
+const claudePrompt = want => `In my instagram-reels-engine folder, add a new voice pack under plugins/voices/ following PLUGINS.md.\nWhat I want: ${want || '(describe the accents here)'}\nRules: free voices only (Edge neural voices through edge-tts, or Kokoro), give every Edge voice a Kokoro fallback, don't change other packs, then run python reels.py plugins list and python -m pytest -q.`;
+$('#copyPrompt').onclick = async () => { await navigator.clipboard.writeText(claudePrompt($('#askText').value.trim())); toast('Prompt copied'); };
+$('#askClaude').onclick = async () => { const t = $('#askText').value.trim(); if (!t) return toast('Describe the voices first'); $('#askClaude').disabled = true; $('#askNote').textContent = 'Claude is writing the pack…';
+  try { const r = await api('/api/plugins/ask', { method: 'POST', body: JSON.stringify({ request: t }) }); $('#askNote').textContent = `Saved ${r.path} with ${r.profiles.length} voices.`; S.opts = await api('/api/options'); fillOptions(); loadPlugins(); } catch (e) { $('#askNote').textContent = e.message; } $('#askClaude').disabled = false; };
+
+// ---------- connect ----------
+$('#saveConn').onclick = async () => {
+  const url = $('#engineUrl').value.trim().replace(/\/$/, ''), tok = $('#engineToken').value.trim();
+  if (!/^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(url)) { $('#connMsg').textContent = 'Use an address on this computer, like http://127.0.0.1:8765'; return; }
+  localStorage.setItem('engine', url); localStorage.setItem('token', tok); S.base = url; S.token = tok;
+  try { await api('/api/health'); await api('/api/jobs'); $('#connMsg').textContent = 'Connected'; boot(); show('create'); }
+  catch (e) { $('#connMsg').textContent = e.pair ? 'That pairing code did not match' : 'Could not reach the engine. Is python reels.py app running?'; }
+};
+document.addEventListener('keydown', e => { if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') $('#generate').click(); });
+boot();
+</script>
+</body>
+</html>
